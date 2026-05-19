@@ -1,0 +1,8 @@
+[package]
+name = "tls_cipher_choice"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+rustls = { version = "0.23", features = ["std", "tls12", "aws_lc_rs"], default-features = false }
+rustls-pemfile = "2.0"
