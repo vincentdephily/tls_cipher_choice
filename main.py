@@ -202,7 +202,7 @@ def main():
     test_cases = [
         # Python/OpenSSL prefers AES-256 over AES-128 for TLS 1.3 (unlike Go which prefers AES-128)
         ("Any cipher", s_base, s_base, v12, v13, "TLS_AES_256"),
-        # Like Go, Python/OpenSSL hardcodes its cipher preference
+        # Like Go, Python/OpenSSL hardcodes its cipher list/preference when TLS 1.3 is negociated
         ("Any cipher, reverted", s_base_rev, s_base_rev, v12, v13, "TLS_AES_256"),
         ("AES, want 128", s_aes_prefer_128, s_aes_128, v12, v13, "TLS_AES_256"),
         ("EDCHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, v12, v13, "TLS_AES_256"),

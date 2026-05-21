@@ -110,7 +110,7 @@ func check(srvCerts []uint16, cliCerts []uint16, minTLSVersion uint16, maxTLSVer
 func main() {
 	cert, err := tls.LoadX509KeyPair("server.crt", "server.key")
 	if err != nil {
-		log.Fatalf("failed to load certificate: %w", err)
+		log.Fatalf("failed to load certificate: %v", err)
 		return
 	}
 
@@ -171,12 +171,11 @@ func main() {
 		// And with TLS 1.3, cipherSuite config is completely ignored, using hardcoded list instead
 		{"Any cipher, reverted", s_base_rev, s_base_rev, v12, v13, "AES_128_GCM_SHA256"},
 		{"AES, want 256", s_aes_prefer_256, s_aes_256, v12, v13, "AES_128_GCM_SHA256"},
-		{"ECDHE, want 128", s_ecdhe_prefer_256, s_ecdhe_256, v12, v13, "AES_128_GCM_SHA256"},
+		{"ECDHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, v12, v13, "AES_128_GCM_SHA256"},
 		{"AES, want chacha", s_chacha, s_chacha, v12, v13, "AES_128_GCM_SHA256"},
 		{"AES, want incompatible", s_aes_128, s_aes_256, v12, v13, "AES_128_GCM_SHA256"},
-		// When forcing TLS1.2, newer ciphers are filtered out
+		// When forcing TLS1.2, newer ciphers are filtered out, order still doesn't matter
 		{"Any cipher, tls1.2", s_base, s_base, v12, v12, "ECDHE_RSA_WITH_AES_128"},
-		// Order still doesn't matter
 		{"Any cipher, reversed, tls1.2", s_base_rev, s_base_rev, v12, v12, "ECDHE_RSA_WITH_AES_128"},
 		{"ECDHE, prefer 256", s_ecdhe_prefer_256, s_ecdhe_prefer_256, v12, v12, "ECDHE_RSA_WITH_AES_128"},
 		// But list of cipher is honored
