@@ -118,14 +118,20 @@ func main() {
 	v13 := uint16(tls.VersionTLS13)
 
 	s_base := []uint16{
-		tls.TLS_AES_128_GCM_SHA256,
-		tls.TLS_AES_256_GCM_SHA384,
-		tls.TLS_CHACHA20_POLY1305_SHA256,
-		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_AES_128_GCM_SHA256,                //TLS1.3
+		tls.TLS_AES_256_GCM_SHA384,                //TLS1.3
+		tls.TLS_CHACHA20_POLY1305_SHA256,          //TLS1.3
+		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, //TLS1.2
+		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, //TLS1.2
 	}
 	s_base_rev := slices.Clone(s_base)
 	slices.Reverse(s_base_rev)
+
+	s_mixed := []uint16{
+		tls.TLS_CHACHA20_POLY1305_SHA256,          //TLS1.3
+		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, //TLS1.2
+		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, //TLS1.2
+	}
 
 	s_aes_prefer_256 := []uint16{
 		tls.TLS_AES_256_GCM_SHA384,
@@ -185,6 +191,10 @@ func main() {
 		{"AES, disjoint wants", s_ecdhe_256, s_ecdhe_128, v12, v12, "handshake failure"},
 		// Illegal cipher/version combination fails at handshake time too
 		{"AES, tls1.2", s_aes_128, s_aes_128, v12, v12, "handshake failure"},
+		// MinTLSVersion doesn't matter, only the effectively negociated version
+		{"prefer CHACHA for 1.3", s_mixed, s_mixed, v13, v13, "AES_128_GCM_SHA256"},
+		{"prefer CHACHA for 1.2-1.3", s_mixed, s_mixed, v12, v13, "AES_128_GCM_SHA256"},
+		{"prefer AES128 for 1.2", s_mixed, s_mixed, v12, v12, "ECDHE_RSA_WITH_AES_128"},
 	}
 
 	for _, tc := range testCases {
