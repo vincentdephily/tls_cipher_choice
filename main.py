@@ -10,20 +10,6 @@ from typing import List, Tuple, Optional
 logging.basicConfig(level=logging.INFO, format='%(message)s')
 log = logging.getLogger(__name__)
 
-# Cipher suite mappings (OpenSSL names used by Python's ssl module)
-# TLS 1.3 ciphers
-TLS_AES_128_GCM_SHA256 = 'TLS_AES_128_GCM_SHA256'
-TLS_AES_256_GCM_SHA384 = 'TLS_AES_256_GCM_SHA384'
-TLS_CHACHA20_POLY1305_SHA256 = 'TLS_CHACHA20_POLY1305_SHA256'
-
-# TLS 1.2 ciphers
-TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 = 'ECDHE-RSA-AES128-GCM-SHA256'
-TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 = 'ECDHE-RSA-AES256-GCM-SHA384'
-
-# TLS version constants
-TLS_1_2 = ssl.TLSVersion.TLSv1_2
-TLS_1_3 = ssl.TLSVersion.TLSv1_3
-
 
 def names(cipher_suites: List[str]) -> str:
     """Convert cipher suite list to comma-separated string."""
@@ -141,13 +127,6 @@ def check(srv_certs: List[str], cli_certs: List[str],
         log.fatal(f"Server error: {server_result[0]}")
         return server_result[0]
 
-    # Simplify cipher name for comparison (remove protocol prefix)
-    # cipher_display = negotiated_cipher
-    # if cipher_display:
-    #     # Remove common prefixes for cleaner output
-    #     cipher_display = cipher_display.replace('TLS_', '').replace('ECDHE-RSA-', 'ECDHE_RSA_WITH_')
-    #     cipher_display = cipher_display.replace('-', '_')
-
     return f"{negotiated_version} {negotiated_cipher}"
 
 
@@ -155,48 +134,48 @@ def main():
     certfile = "server.crt"
     keyfile = "server.key"
 
-    v12 = TLS_1_2
-    v13 = TLS_1_3
+    v12 = ssl.TLSVersion.TLSv1_2
+    v13 = ssl.TLSVersion.TLSv1_3
 
     s_base = [
-        TLS_AES_128_GCM_SHA256,
-        TLS_AES_256_GCM_SHA384,
-        TLS_CHACHA20_POLY1305_SHA256,
-        TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-        TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+        'TLS_AES_128_GCM_SHA256',
+        'TLS_AES_256_GCM_SHA384',
+        'TLS_CHACHA20_POLY1305_SHA256',
+        'ECDHE-RSA-AES128-GCM-SHA256',
+        'ECDHE-RSA-AES256-GCM-SHA384',
     ]
     s_base_rev = list(reversed(s_base))
 
     s_aes_prefer_128 = [
-        TLS_AES_128_GCM_SHA256,
-        TLS_AES_256_GCM_SHA384,
+        'TLS_AES_128_GCM_SHA256',
+        'TLS_AES_256_GCM_SHA384',
     ]
     s_aes_prefer_256 = [
-        TLS_AES_256_GCM_SHA384,
-        TLS_AES_128_GCM_SHA256,
+        'TLS_AES_256_GCM_SHA384',
+        'TLS_AES_128_GCM_SHA256',
     ]
     s_aes_128 = [
-        TLS_AES_128_GCM_SHA256,
+        'TLS_AES_128_GCM_SHA256',
     ]
     s_aes_256 = [
-        TLS_AES_256_GCM_SHA384,
+        'TLS_AES_256_GCM_SHA384',
     ]
     s_chacha = [
-        TLS_CHACHA20_POLY1305_SHA256,
+        'TLS_CHACHA20_POLY1305_SHA256',
     ]
     s_ecdhe_prefer_128 = [
-        TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-        TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+        'ECDHE-RSA-AES128-GCM-SHA256',
+        'ECDHE-RSA-AES256-GCM-SHA384',
     ]
     s_ecdhe_prefer_256 = [
-        TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-        TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+        'ECDHE-RSA-AES256-GCM-SHA384',
+        'ECDHE-RSA-AES128-GCM-SHA256',
     ]
     s_ecdhe_128 = [
-        TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+        'ECDHE-RSA-AES128-GCM-SHA256',
     ]
     s_ecdhe_256 = [
-        TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+        'ECDHE-RSA-AES256-GCM-SHA384',
     ]
 
     test_cases = [
@@ -230,7 +209,6 @@ def main():
         name, srv_certs, cli_certs, min_version, max_version, expect = tc
         log.info(f"==== {name} ====")
         result = check(srv_certs, cli_certs, min_version, max_version, certfile, keyfile)
-
         if expect and expect not in result:
             log.fatal(f"FAILED: expected '{expect}', got '{result}'\n")
         else:
