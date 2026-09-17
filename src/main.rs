@@ -157,11 +157,11 @@ fn main() {
 
     // TLS 1.3 cipher suites
     let s_base = &[
-        TLS13_AES_128_GCM_SHA256,
-        TLS13_AES_256_GCM_SHA384,
-        TLS13_CHACHA20_POLY1305_SHA256,
-        TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-        TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+        TLS13_AES_128_GCM_SHA256, //1.3
+        TLS13_AES_256_GCM_SHA384, //1.3
+        TLS13_CHACHA20_POLY1305_SHA256, //1.3
+        TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, //1.2
+        TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, //.2
     ];
     let mut s_base_rev = *s_base;
     s_base_rev.reverse();
