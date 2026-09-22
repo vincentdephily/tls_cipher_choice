@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/tls"
+	"flag"
 	"fmt"
 	"io"
 	"log"
@@ -9,6 +10,25 @@ import (
 	"strings"
 	"time"
 )
+
+// verbose is set by the -v flag. In standard mode we only log one line per
+// testcase; in verbose mode we also log what each handshake asked for.
+var verbose bool
+
+// debug logs only in verbose mode.
+func debug(format string, v ...any) {
+	if verbose {
+		log.Printf(format, v...)
+	}
+}
+
+// result logs a testcase outcome, separated by a blank line in verbose mode
+func result(format string, v ...any) {
+	if verbose {
+		format += "\n"
+	}
+	log.Printf(format, v...)
+}
 
 func names(cipherSuites []uint16) string {
 	names := make([]string, len(cipherSuites))
@@ -36,7 +56,7 @@ func listen(cipherSuites []uint16, curves []tls.CurveID, cert tls.Certificate) e
 		CurvePreferences: curves,
 	}
 	address := "localhost:8433"
-	log.Printf("Listen ciph=[%v] curve=[%v]\n", names(cipherSuites), curveNames(curves))
+	debug("Listen ciph=[%v] curve=[%v]", names(cipherSuites), curveNames(curves))
 
 	listener, err := tls.Listen("tcp", address, config)
 	if err != nil {
@@ -61,7 +81,7 @@ func listen(cipherSuites []uint16, curves []tls.CurveID, cert tls.Certificate) e
 	if err != nil && err != io.EOF {
 		return fmt.Errorf("read error: %w", err)
 	}
-	// log.Printf("Server read %s\n", buf)
+	debug("Server read %s\n", buf)
 
 	return nil
 }
@@ -79,7 +99,7 @@ func connect(cipherSuites []uint16, curves []tls.CurveID, minTLSVersion uint16, 
 		InsecureSkipVerify: true, // For testing with self-signed certs
 	}
 	address := "localhost:8433"
-	log.Printf("Connect ver=[%s-%s] ciph=[%v] curve=[%v]\n", tls.VersionName(minTLSVersion), tls.VersionName(maxTLSVersion), names(cipherSuites), curveNames(curves))
+	debug("Connect ver=[%s-%s] ciph=[%v] curve=[%v]", tls.VersionName(minTLSVersion), tls.VersionName(maxTLSVersion), names(cipherSuites), curveNames(curves))
 
 	// Connect
 	conn, err := tls.Dial("tcp", address, config)
@@ -120,6 +140,9 @@ func check(srvCerts []uint16, cliCerts []uint16, curves []tls.CurveID, minTLSVer
 }
 
 func main() {
+	flag.BoolVar(&verbose, "v", false, "verbose")
+	flag.Parse()
+
 	cert, err := tls.LoadX509KeyPair("server.crt", "server.key")
 	if err != nil {
 		log.Fatalf("failed to load certificate: %v", err)
@@ -176,15 +199,34 @@ func main() {
 	}
 
 	c_all := []tls.CurveID{
+		tls.CurveP256,
+		tls.CurveP384,
+		tls.CurveP521,
+		tls.X25519,
+		tls.X25519MLKEM768,     // Added in Go 1.24
+		tls.SecP256r1MLKEM768,  // Added in Go 1.26
+		tls.SecP384r1MLKEM1024, // Added in Go 1.26
+		//tls.MLKEM1024,          // Added in Go 1.27
+	}
+	c_base := []tls.CurveID{
 		tls.X25519MLKEM768,
 		tls.X25519,
+		tls.CurveP256,
+		tls.CurveP384,
+	}
+	c_preferp256 := []tls.CurveID{
+		tls.CurveP256,
+		tls.CurveP384,
+		tls.X25519MLKEM768,
+		tls.X25519,
+	}
+	c_pxxx := []tls.CurveID{
 		tls.CurveP256,
 		tls.CurveP384,
 	}
 	x25mlkem := tls.X25519MLKEM768
 	x25 := tls.X25519
 	p256 := tls.CurveP256
-	p384 := tls.CurveP384
 
 	type testCase struct {
 		name       string
@@ -201,57 +243,69 @@ func main() {
 
 	testCases := []testCase{
 		// No surprise here
-		{"Any cipher", s_base, s_base, c_all, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"Any cipher", s_base, s_base, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
 		// Server ignores thes client preference and uses its hardcoded preference
 		// And with TLS 1.3, cipherSuite config is completely ignored, using hardcoded list instead
-		{"Any cipher, reverted", s_base_rev, s_base_rev, c_all, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"AES, want 256", s_aes_prefer_256, s_aes_256, c_all, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"ECDHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, c_all, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"AES, want chacha", s_chacha, s_chacha, c_all, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"AES, want incompatible", s_aes_128, s_aes_256, c_all, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"Any cipher, reverted", s_base_rev, s_base_rev, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"AES, want 256", s_aes_prefer_256, s_aes_256, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"ECDHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"AES, want chacha", s_chacha, s_chacha, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"AES, want incompatible", s_aes_128, s_aes_256, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
 		// When forcing TLS1.2, newer ciphers are filtered out, order still doesn't matter
-		{"Any cipher, tls1.2", s_base, s_base, c_all, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25mlkem},
-		{"Any cipher, reversed, tls1.2", s_base_rev, s_base_rev, c_all, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
-		{"ECDHE, prefer 256", s_ecdhe_prefer_256, s_ecdhe_prefer_256, c_all, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"Any cipher, tls1.2", s_base, s_base, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"Any cipher, reversed, tls1.2", s_base_rev, s_base_rev, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"ECDHE, prefer 256", s_ecdhe_prefer_256, s_ecdhe_prefer_256, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
 		// But list of cipher is honored
-		{"ECDHE, prefer 128", s_ecdhe_prefer_128, s_ecdhe_prefer_128, c_all, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
-		{"ECDHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, c_all, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_256", x25},
+		{"ECDHE, prefer 128", s_ecdhe_prefer_128, s_ecdhe_prefer_128, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"ECDHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_256", x25},
 		// Disjoint cipher list fails the handshake
-		{"AES, disjoint wants", s_ecdhe_256, s_ecdhe_128, c_all, v12, v12, "handshake failure", 0, "", 0},
+		{"AES, disjoint wants", s_ecdhe_256, s_ecdhe_128, c_base, v12, v12, "handshake failure", 0, "", 0},
 		// Illegal cipher/version combination fails at handshake time too
-		{"AES, tls1.2", s_aes_128, s_aes_128, c_all, v12, v12, "handshake failure", 0, "", 0},
+		{"AES, tls1.2", s_aes_128, s_aes_128, c_base, v12, v12, "handshake failure", 0, "", 0},
 		// MinTLSVersion doesn't matter, only the effectively negociated version
-		{"prefer CHACHA for 1.3", s_mixed, s_mixed, c_all, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"prefer CHACHA for 1.2-1.3", s_mixed, s_mixed, c_all, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"prefer AES128 for 1.2", s_mixed, s_mixed, c_all, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"prefer CHACHA for 1.3", s_mixed, s_mixed, c_base, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"prefer CHACHA for 1.2-1.3", s_mixed, s_mixed, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"prefer AES128 for 1.2", s_mixed, s_mixed, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		// Concerning curves, Go ignores the preference order but honors the list, even wih TLS 1.3
+		{"prefer P256 for 1.2", s_base, s_base, c_preferp256, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"prefer P256 for 1.3", s_base, s_base, c_preferp256, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"only Pxxx for 1.2", s_base, s_base, c_pxxx, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", p256},
+		{"only Pxxx for 1.3", s_base, s_base, c_pxxx, v13, v13, "", v13, "AES_128_GCM_SHA256", p256},
 	}
 
 	for _, tc := range testCases {
-		log.Printf("====  %s ====", tc.name)
+		debug("==== %s ====", tc.name)
 		resVer, resCiph, resGrp, err := check(tc.srvCerts, tc.cliCerts, tc.curves, tc.minVersion, tc.maxVersion, cert)
 		if !strings.Contains(err, tc.expectErr) {
-			log.Printf("FAILED: expected err '%s', got '%s'\n\n", tc.expectErr, err)
+			result("FAILED: %s: expected err '%s', got '%s'", tc.name, tc.expectErr, err)
 		} else if resVer != tc.expectVer {
-			log.Printf("FAILED: expected ver '%s', got '%s'\n\n", tc.expectVer, resVer)
+			result("FAILED: %s: expected ver '%s', got '%s'", tc.name, tls.VersionName(tc.expectVer), tls.VersionName(resVer))
 		} else if !strings.Contains(resCiph, tc.expectCiph) {
-			log.Printf("FAILED: expected cipher '%s', got '%s'\n\n", tc.expectCiph, resCiph)
+			result("FAILED: %s: expected cipher '%s', got '%s'", tc.name, tc.expectCiph, resCiph)
 		} else if resGrp != tc.expectGrp {
-			log.Printf("FAILED: expected curve '%s', got '%s'\n\n", tc.expectGrp, resGrp)
+			result("FAILED: %s: expected curve '%s', got '%s'", tc.name, tc.expectGrp, resGrp)
 		} else if tc.expectErr != "" {
-			log.Printf("OK    : got err=%s\n\n", err)
+			result("OK    : %s: got err=%s", tc.name, err)
 		} else {
-			log.Printf("OK    : got ver=%s ciph=%s cur=%d\n\n", tls.VersionName(resVer), resCiph, resGrp)
+			result("OK    : %s: got ver=%s ciph=%s cur=%s", tc.name, tls.VersionName(resVer), resCiph, resGrp)
 		}
 	}
 
+	debug("==== curves ====")
+	// TLS 1.0 and 1.1 are not supported. The MLKEM curves are only supported by TLS 1.3
+	support := make(map[string]([]string))
 	for _, ver := range []uint16{v10, v11, v12, v13} {
-		for _, curve := range []tls.CurveID{x25, x25mlkem, p256, p384} {
+		ver_s := tls.VersionName(ver)
+		for _, curve := range c_all {
 			_, _, _, err := check(s_base, s_base, []tls.CurveID{curve}, ver, ver, cert)
 			if err == "" {
-				log.Printf("Protocol %s %s\tOKn", tls.VersionName(ver), tls.CurveID(curve))
+				support[ver_s] = append(support[ver_s], curve.String())
 			} else {
-				log.Printf("Protocol %s %s\t %s\n", tls.VersionName(ver), tls.CurveID(curve), err)
+				debug("Protocol %s %s\t %s", ver_s, curve, err)
 			}
 		}
+	}
+	for v, c := range support {
+		result("%s: Supports curves %v", v, c)
 	}
 }

@@ -14,7 +14,7 @@ Run it:
 
 ```bash
 ./generate_certs.sh
-go run main.go
+go run main.go [-v]
 python main.py
 cargo run
 ```
@@ -23,13 +23,15 @@ cargo run
 
 ### TLS 1.2
 
-The Go stdlib actually never honors cipher preference, so we might as well sort the list to reduce the chance of propagating config differences that do not make a difference.
+The Go stdlib never honors cipher or curve preference.
 
 However, Go used to ([until 1.17](https://go.dev/blog/tls-cipher-suites)) honor cipher preferences, and other implementations (rustls, python/openssl) honor it as well. So the behavior *is* surprising, and should probably be mentioned in our docs. It's not inconceivable that the behavior changes again in the future (for example, python has different preferences), so there's an argument to be made for future-proofing by keeping the user's cipher preferences as configured.
 
 ### TLS 1.3
 
-When TLS 1.3 is negociated, Go completely ignores the config and uses its own list/preference. This also seems documentation-worthy, so users do not fruitlessly try to set a cipher list.
+When TLS 1.3 is negociated, Go completely ignores the config and uses its own list/preference.
+The list of curves (but not the preference) is honored.
+This also seems documentation-worthy, so users do not fruitlessly try to set a cipher list.
 
 Again, other implementations differ, by having a different hardcoded list (python/openssl), or by allowing user control (rustls). So the same future-proof-by-not-sorting argument could be made as for TLS 1.2.
 
