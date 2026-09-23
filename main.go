@@ -154,6 +154,13 @@ func main() {
 	v12 := uint16(tls.VersionTLS12)
 	v13 := uint16(tls.VersionTLS13)
 
+	s_all := []uint16{}
+	for _, s := range tls.CipherSuites() {
+		s_all = append(s_all, s.ID)
+	}
+	for _, s := range tls.InsecureCipherSuites() {
+		s_all = append(s_all, s.ID)
+	}
 	s_base := []uint16{
 		tls.TLS_AES_128_GCM_SHA256,                //TLS1.3
 		tls.TLS_AES_256_GCM_SHA384,                //TLS1.3
@@ -198,7 +205,7 @@ func main() {
 		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
 	}
 
-	c_all := []tls.CurveID{
+	g_all := []tls.CurveID{
 		tls.CurveP256,
 		tls.CurveP384,
 		tls.CurveP521,
@@ -208,19 +215,19 @@ func main() {
 		tls.SecP384r1MLKEM1024, // Added in Go 1.26
 		//tls.MLKEM1024,          // Added in Go 1.27
 	}
-	c_base := []tls.CurveID{
+	g_base := []tls.CurveID{
 		tls.X25519MLKEM768,
 		tls.X25519,
 		tls.CurveP256,
 		tls.CurveP384,
 	}
-	c_preferp256 := []tls.CurveID{
+	g_preferp256 := []tls.CurveID{
 		tls.CurveP256,
 		tls.CurveP384,
 		tls.X25519MLKEM768,
 		tls.X25519,
 	}
-	c_pxxx := []tls.CurveID{
+	g_pxxx := []tls.CurveID{
 		tls.CurveP256,
 		tls.CurveP384,
 	}
@@ -243,34 +250,35 @@ func main() {
 
 	testCases := []testCase{
 		// No surprise here
-		{"Any cipher", s_base, s_base, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"Any cipher", s_base, s_base, g_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
 		// Server ignores thes client preference and uses its hardcoded preference
 		// And with TLS 1.3, cipherSuite config is completely ignored, using hardcoded list instead
-		{"Any cipher, reverted", s_base_rev, s_base_rev, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"AES, want 256", s_aes_prefer_256, s_aes_256, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"ECDHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"AES, want chacha", s_chacha, s_chacha, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"AES, want incompatible", s_aes_128, s_aes_256, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"Any cipher, reverted", s_base_rev, s_base_rev, g_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"AES, want 256", s_aes_prefer_256, s_aes_256, g_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"ECDHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, g_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"AES, want chacha", s_chacha, s_chacha, g_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"AES, want incompatible", s_aes_128, s_aes_256, g_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
 		// When forcing TLS1.2, newer ciphers are filtered out, order still doesn't matter
-		{"Any cipher, tls1.2", s_base, s_base, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
-		{"Any cipher, reversed, tls1.2", s_base_rev, s_base_rev, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
-		{"ECDHE, prefer 256", s_ecdhe_prefer_256, s_ecdhe_prefer_256, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"Any cipher, tls1.2", s_base, s_base, g_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"Any cipher, reversed, tls1.2", s_base_rev, s_base_rev, g_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"ECDHE, prefer 256", s_ecdhe_prefer_256, s_ecdhe_prefer_256, g_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
 		// But list of cipher is honored
-		{"ECDHE, prefer 128", s_ecdhe_prefer_128, s_ecdhe_prefer_128, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
-		{"ECDHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_256", x25},
+		{"ECDHE, prefer 128", s_ecdhe_prefer_128, s_ecdhe_prefer_128, g_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"ECDHE, want 256", s_ecdhe_prefer_256, s_ecdhe_256, g_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_256", x25},
 		// Disjoint cipher list fails the handshake
-		{"AES, disjoint wants", s_ecdhe_256, s_ecdhe_128, c_base, v12, v12, "handshake failure", 0, "", 0},
+		{"AES, disjoint wants", s_ecdhe_256, s_ecdhe_128, g_base, v12, v12, "handshake failure", 0, "", 0},
 		// Illegal cipher/version combination fails at handshake time too
-		{"AES, tls1.2", s_aes_128, s_aes_128, c_base, v12, v12, "handshake failure", 0, "", 0},
+		{"AES, tls1.2", s_aes_128, s_aes_128, g_base, v12, v12, "handshake failure", 0, "", 0},
 		// MinTLSVersion doesn't matter, only the effectively negociated version
-		{"prefer CHACHA for 1.3", s_mixed, s_mixed, c_base, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"prefer CHACHA for 1.2-1.3", s_mixed, s_mixed, c_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"prefer AES128 for 1.2", s_mixed, s_mixed, c_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"prefer CHACHA for 1.3", s_mixed, s_mixed, g_base, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"prefer CHACHA for 1.2-1.3", s_mixed, s_mixed, g_base, v12, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"prefer AES128 for 1.2", s_mixed, s_mixed, g_base, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
 		// Concerning curves, Go ignores the preference order but honors the list, even wih TLS 1.3
-		{"prefer P256 for 1.2", s_base, s_base, c_preferp256, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
-		{"prefer P256 for 1.3", s_base, s_base, c_preferp256, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
-		{"only Pxxx for 1.2", s_base, s_base, c_pxxx, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", p256},
-		{"only Pxxx for 1.3", s_base, s_base, c_pxxx, v13, v13, "", v13, "AES_128_GCM_SHA256", p256},
+		{"prefer P256 for 1.2", s_base, s_base, g_preferp256, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", x25},
+		{"prefer P256 for 1.3", s_base, s_base, g_preferp256, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"only Pxxx for 1.2", s_base, s_base, g_pxxx, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", p256},
+		{"only Pxxx for 1.3", s_base, s_base, g_pxxx, v13, v13, "", v13, "AES_128_GCM_SHA256", p256},
+		{"favorite curve for 1.3", s_base, s_base, g_all, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
 	}
 
 	for _, tc := range testCases {
@@ -291,21 +299,40 @@ func main() {
 		}
 	}
 
-	debug("==== curves ====")
+	debug("==== supported namedgroups ====")
 	// TLS 1.0 and 1.1 are not supported. The MLKEM curves are only supported by TLS 1.3
-	support := make(map[string]([]string))
+	supportGroup := make(map[string]([]string))
 	for _, ver := range []uint16{v10, v11, v12, v13} {
 		ver_s := tls.VersionName(ver)
-		for _, curve := range c_all {
-			_, _, _, err := check(s_base, s_base, []tls.CurveID{curve}, ver, ver, cert)
+		for _, grp := range g_all {
+			_, _, _, err := check(s_base, s_base, []tls.CurveID{grp}, ver, ver, cert)
 			if err == "" {
-				support[ver_s] = append(support[ver_s], curve.String())
+				supportGroup[ver_s] = append(supportGroup[ver_s], grp.String())
 			} else {
-				debug("Protocol %s %s\t %s", ver_s, curve, err)
+				debug("Protocol %s group %s\t %s", ver_s, grp, err)
 			}
 		}
 	}
-	for v, c := range support {
-		result("%s: Supports curves %v", v, c)
+	for v, g := range supportGroup {
+		result("%s: Negociates NamedGroups %v", v, g)
+	}
+
+	debug("==== supported ciphersuites ====")
+	// Skipping v10 v11 to speed things up. v13 effectively only ever negotiates its prefered cipher.
+	supportSuite := make(map[string]([]string))
+	for _, ver := range []uint16{v12, v13} {
+		ver_s := tls.VersionName(ver)
+		for _, suite := range s_all {
+			suite_s := tls.CipherSuiteName(suite)
+			_, resCiph, _, err := check([]uint16{suite}, []uint16{suite}, g_all, ver, ver, cert)
+			if err == "" && suite_s == resCiph {
+				supportSuite[ver_s] = append(supportSuite[ver_s], suite_s)
+			} else {
+				debug("Protocol %s suite %s\t %s", ver_s, suite, err)
+			}
+		}
+	}
+	for v, c := range supportSuite {
+		result("%s: Negotiates CipherSuites %v", v, c)
 	}
 }
