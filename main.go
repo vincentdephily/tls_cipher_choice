@@ -279,6 +279,9 @@ func main() {
 		{"only Pxxx for 1.2", s_base, s_base, g_pxxx, v12, v12, "", v12, "ECDHE_RSA_WITH_AES_128", p256},
 		{"only Pxxx for 1.3", s_base, s_base, g_pxxx, v13, v13, "", v13, "AES_128_GCM_SHA256", p256},
 		{"favorite curve for 1.3", s_base, s_base, g_all, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		// Empty groups/ciphers
+		{"empty ciphers", []uint16{}, []uint16{}, g_all, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
+		{"empty groups", s_base, s_base, []tls.CurveID{}, v13, v13, "", v13, "AES_128_GCM_SHA256", x25mlkem},
 	}
 
 	for _, tc := range testCases {
@@ -301,38 +304,37 @@ func main() {
 
 	debug("==== supported namedgroups ====")
 	// TLS 1.0 and 1.1 are not supported. The MLKEM curves are only supported by TLS 1.3
-	supportGroup := make(map[string]([]string))
+	support := []string{}
 	for _, ver := range []uint16{v10, v11, v12, v13} {
+		support = support[:0]
 		ver_s := tls.VersionName(ver)
 		for _, grp := range g_all {
 			_, _, _, err := check(s_base, s_base, []tls.CurveID{grp}, ver, ver, cert)
 			if err == "" {
-				supportGroup[ver_s] = append(supportGroup[ver_s], grp.String())
+				support = append(support, grp.String())
 			} else {
 				debug("Protocol %s group %s\t %s", ver_s, grp, err)
 			}
 		}
-	}
-	for v, g := range supportGroup {
-		result("%s: Negociates NamedGroups %v", v, g)
+		result("%s: Negociates NamedGroups %v", ver_s, support)
 	}
 
 	debug("==== supported ciphersuites ====")
 	// Skipping v10 v11 to speed things up. v13 effectively only ever negotiates its prefered cipher.
-	supportSuite := make(map[string]([]string))
-	for _, ver := range []uint16{v12, v13} {
+	for _, ver := range []uint16{v10, v11, v12, v13} {
+		support = support[:0]
 		ver_s := tls.VersionName(ver)
 		for _, suite := range s_all {
 			suite_s := tls.CipherSuiteName(suite)
 			_, resCiph, _, err := check([]uint16{suite}, []uint16{suite}, g_all, ver, ver, cert)
-			if err == "" && suite_s == resCiph {
-				supportSuite[ver_s] = append(supportSuite[ver_s], suite_s)
+			if err != "" {
+				debug("Protocol %s suite %s\tfailed connect:%s", ver_s, suite_s, err)
+			} else if suite_s != resCiph {
+				debug("Protocol %s suite %s\tnegotiated %s", ver_s, suite_s, resCiph)
 			} else {
-				debug("Protocol %s suite %s\t %s", ver_s, suite, err)
+				support = append(support, suite_s)
 			}
 		}
-	}
-	for v, c := range supportSuite {
-		result("%s: Negotiates CipherSuites %v", v, c)
+		result("%s: Negotiates CipherSuites %v", ver_s, support)
 	}
 }
